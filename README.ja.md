@@ -54,7 +54,7 @@ Bot の対応表は JSON（ファイルまたは環境変数）で定義しま�
 | `user.username` | 投稿イベントの `sender_name`（取れる範囲） |
 | `text` | 投稿本文全体 |
 
-HTTP は **10 秒**タイムアウト、**再送なし**。2xx を成功とし、それ以外のステータスとネットワークエラーは失敗です。試行ごとに固定の `slog` 1 行（`grok webhook forward succeeded` / `grok webhook forward failed` と `fail_class`）を出し、URL・認証キー・本文はログに含めません。結果は `webhook.ForwardResult` として後続のエラー返信処理から参照できます。
+HTTP は **10 秒**タイムアウト、**再送なし**。既定の `http.Client` はリダイレクトを**追従しません**（3xx は失敗扱い）。2xx を成功とし、それ以外のステータスとネットワークエラーは失敗です。試行ごとに固定の `slog` 1 行（`grok webhook forward succeeded` / `grok webhook forward failed` と `fail_class`）を出し、URL・認証キー・本文はログに含めません。HTTP 失敗時は失敗ログに数値の `status_code` を載せます（レスポンス本文は出しません）。プロセス停止で転送がキャンセルされた場合（`fail_class=webhook_forward_canceled`）は失敗ログを**出しません**（リスナー側のキャンセル扱いと同趣旨）。結果は `webhook.ForwardResult` として後続のエラー返信処理から参照できます。
 
 **Webhook 認証（暫定）:** inbound キーのヘッダー形式は未確定です。現状は `webhook.SetRequestAuth` で `Authorization: Bearer <key>` を付与しており、形式が決まったらこの関数だけ差し替えます。
 

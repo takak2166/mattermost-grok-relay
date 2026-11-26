@@ -54,7 +54,7 @@ For each allowed post, the relay POSTs JSON `{"meta":{...}}` to the bot’s conf
 | `user.username` | Posted event `sender_name` when present |
 | `text` | Full post message body |
 
-Outbound HTTP uses a **10 second** timeout, **no retries**, and treats HTTP 2xx as success. Non-2xx responses and network errors are failures; the relay logs one fixed `slog` line per attempt (`grok webhook forward succeeded` or `grok webhook forward failed` with `fail_class`) and does **not** log the URL, auth key, or message body. The attempt result is available to later error-reply logic via `webhook.ForwardResult`.
+Outbound HTTP uses a **10 second** timeout, **no retries**, and treats HTTP 2xx as success. The default `http.Client` does **not** follow redirects (3xx responses are failures). Non-2xx responses and network errors are failures; the relay logs one fixed `slog` line per attempt (`grok webhook forward succeeded` or `grok webhook forward failed` with `fail_class`) and does **not** log the URL, auth key, or message body. For HTTP failures, the failure log includes a numeric `status_code` (no response body). When a forward is canceled because the process is shutting down (`fail_class=webhook_forward_canceled`), the relay does **not** emit a failure log line (same spirit as listener cancel handling). The attempt result is available to later error-reply logic via `webhook.ForwardResult`.
 
 **Webhook auth (provisional):** The header name/format for the inbound key is not finalized. The relay currently sets `Authorization: Bearer <key>` via `webhook.SetRequestAuth` so only that function needs to change when the format is decided.
 
