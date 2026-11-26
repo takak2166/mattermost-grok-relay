@@ -59,11 +59,11 @@ func TestForwarderUsesWebhookKeyNotToken(t *testing.T) {
 	var gotAuth string
 	client := &webhook.Client{
 		DoPost: func(_ context.Context, _ *http.Client, req *http.Request) (*http.Response, error) {
-		gotAuth = req.Header.Get("Authorization")
-		return &http.Response{
-			StatusCode: http.StatusOK,
-			Body:       io.NopCloser(strings.NewReader("")),
-		}, nil
+			gotAuth = req.Header.Get("Authorization")
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(strings.NewReader("")),
+			}, nil
 		},
 	}
 	f := NewForwarder(testForwarderConfig(t), client)
