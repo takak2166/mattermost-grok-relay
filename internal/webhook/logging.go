@@ -11,13 +11,16 @@ const (
 	failClassWebhookForwardTimeout    = "webhook_forward_timeout"
 	failClassWebhookForwardEncode     = "webhook_forward_encode_error"
 	failClassWebhookForwardBuildReq   = "webhook_forward_build_request_error"
-	failClassWebhookForwardUnknownBot = "webhook_forward_unknown_bot"
+	failClassWebhookForwardUnknownBot  = "webhook_forward_unknown_bot"
+	failClassWebhookForwardCanceled    = "webhook_forward_canceled"
+	failClassWebhookForwardUnclassified = "webhook_forward_unclassified"
 )
 
 // FailClassUnknownBot is returned when no bot entry matches the listener id.
 const FailClassUnknownBot = failClassWebhookForwardUnknownBot
 
-func logForwardResult(logger *slog.Logger, botID, postID string, result ForwardResult) {
+// LogForwardResult emits the fixed per-attempt slog line for webhook forwards.
+func LogForwardResult(logger *slog.Logger, botID, postID string, result ForwardResult) {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -27,7 +30,14 @@ func logForwardResult(logger *slog.Logger, botID, postID string, result ForwardR
 	}
 	failClass := result.FailClass
 	if failClass == "" {
-		failClass = failClassWebhookForwardNetwork
+		failClass = failClassWebhookForwardUnclassified
 	}
-	logger.Warn(logMsgWebhookForwardFailed, "bot_id", botID, "post_id", postID, "fail_class", failClass)
+	if failClass == failClassWebhookForwardCanceled {
+		return
+	}
+	attrs := []any{"bot_id", botID, "post_id", postID, "fail_class", failClass}
+	if result.HTTPStatus > 0 {
+		attrs = append(attrs, "status_code", result.HTTPStatus)
+	}
+	logger.Warn(logMsgWebhookForwardFailed, attrs...)
 }

@@ -96,6 +96,9 @@ func TestLoadSuccessFromJSON(t *testing.T) {
 	if cfg.Bots[0].WebhookURL.Value() != testWebhook {
 		t.Fatalf("webhook mismatch")
 	}
+	if cfg.Bots[0].WebhookKey.Value() != testWebhookKey {
+		t.Fatalf("webhook key mismatch")
+	}
 }
 
 func TestLoadSuccessFromURLAndTokenFiles(t *testing.T) {
@@ -126,6 +129,9 @@ func TestLoadSuccessFromURLAndTokenFiles(t *testing.T) {
 	}
 	if cfg.Bots[0].WebhookURL.Value() != "https://grok.example.invalid/hook/beta" {
 		t.Fatalf("webhook = %q", cfg.Bots[0].WebhookURL.Value())
+	}
+	if cfg.Bots[0].WebhookKey.Value() != "file-webhook-key-value" {
+		t.Fatalf("webhook key = %q", cfg.Bots[0].WebhookKey.Value())
 	}
 }
 

@@ -31,7 +31,15 @@ func NewForwarder(cfg config.Config, client *webhook.Client) *Forwarder {
 func (f *Forwarder) HandlePost(ctx context.Context, botID string, post *model.Post, senderName string) webhook.ForwardResult {
 	bot, ok := f.bots[botID]
 	if !ok {
-		return webhook.ForwardResult{FailClass: webhook.FailClassUnknownBot}
+		result := webhook.ForwardResult{FailClass: webhook.FailClassUnknownBot}
+		postID := ""
+		if post != nil {
+			postID = post.Id
+		}
+		if f.client != nil && f.client.Logger != nil {
+			webhook.LogForwardResult(f.client.Logger, botID, postID, result)
+		}
+		return result
 	}
 	return f.client.Forward(
 		ctx,

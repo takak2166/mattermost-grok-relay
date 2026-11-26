@@ -29,7 +29,12 @@ func (c *Client) httpClient() *http.Client {
 	if c.HTTPClient != nil {
 		return c.HTTPClient
 	}
-	return &http.Client{Timeout: forwardTimeout}
+	return &http.Client{
+		Timeout: forwardTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
 
 func (c *Client) doPost(ctx context.Context, client *http.Client, req *http.Request) (*http.Response, error) {
@@ -50,21 +55,21 @@ func (c *Client) Forward(ctx context.Context, botID, webhookURL, key string, pos
 	}
 	if post == nil {
 		result := ForwardResult{FailClass: failClassWebhookForwardEncode}
-		logForwardResult(logger, botID, "", result)
+		LogForwardResult(logger, botID, "", result)
 		return result
 	}
 
 	body, err := MarshalEnvelope(post, senderName)
 	if err != nil {
 		result := ForwardResult{FailClass: failClassWebhookForwardEncode}
-		logForwardResult(logger, botID, post.Id, result)
+		LogForwardResult(logger, botID, post.Id, result)
 		return result
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(body))
 	if err != nil {
 		result := ForwardResult{FailClass: failClassWebhookForwardBuildReq}
-		logForwardResult(logger, botID, post.Id, result)
+		LogForwardResult(logger, botID, post.Id, result)
 		return result
 	}
 	req.Header.Set("Content-Type", "application/json")
@@ -73,7 +78,7 @@ func (c *Client) Forward(ctx context.Context, botID, webhookURL, key string, pos
 	resp, err := c.doPost(ctx, c.httpClient(), req)
 	if err != nil {
 		result := ForwardResult{FailClass: classifyForwardError(err)}
-		logForwardResult(logger, botID, post.Id, result)
+		LogForwardResult(logger, botID, post.Id, result)
 		return result
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -81,15 +86,18 @@ func (c *Client) Forward(ctx context.Context, botID, webhookURL, key string, pos
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		result := ForwardResult{Success: true}
-		logForwardResult(logger, botID, post.Id, result)
+		LogForwardResult(logger, botID, post.Id, result)
 		return result
 	}
-	result := ForwardResult{FailClass: failClassWebhookForwardHTTP}
-	logForwardResult(logger, botID, post.Id, result)
+	result := ForwardResult{FailClass: failClassWebhookForwardHTTP, HTTPStatus: resp.StatusCode}
+	LogForwardResult(logger, botID, post.Id, result)
 	return result
 }
 
 func classifyForwardError(err error) string {
+	if errors.Is(err, context.Canceled) {
+		return failClassWebhookForwardCanceled
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return failClassWebhookForwardTimeout
 	}

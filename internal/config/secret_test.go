@@ -77,6 +77,7 @@ func TestBotJSONRedactsSecrets(t *testing.T) {
 		ID:         "bot-a",
 		WebhookURL: newWebhookURL(testWebhook),
 		Token:      newSecret(testToken),
+		WebhookKey: newSecret(testWebhookKey),
 	}
 	data, err := json.Marshal(b)
 	if err != nil {
@@ -85,6 +86,7 @@ func TestBotJSONRedactsSecrets(t *testing.T) {
 	out := string(data)
 	assertNoLeak(t, testToken, out)
 	assertNoLeak(t, testWebhook, out)
+	assertNoLeak(t, testWebhookKey, out)
 }
 
 func assertNoLeak(t *testing.T, secret, output string) {
