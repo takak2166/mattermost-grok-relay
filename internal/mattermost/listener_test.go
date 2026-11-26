@@ -87,7 +87,7 @@ func TestBotListenerReconnectBackoff(t *testing.T) {
 			StableBeforeReset: time.Minute,
 			wait:              10 * time.Millisecond,
 		},
-		OnPost: func(_ context.Context, botID string, post *model.Post) {
+		OnPost: func(_ context.Context, botID string, post *model.Post, _ string) {
 			accepted <- post.Id
 		},
 		AllowedSenders: testAllowedUserIDs("user-2"),
@@ -202,7 +202,7 @@ func TestBotListenerRefreshesIdentityBeforeEachConnect(t *testing.T) {
 			StableBeforeReset: time.Minute,
 			wait:              5 * time.Millisecond,
 		},
-		OnPost: func(_ context.Context, _ string, post *model.Post) {
+		OnPost: func(_ context.Context, _ string, post *model.Post, _ string) {
 			select {
 			case accepted <- post.Id:
 			default:
@@ -414,7 +414,7 @@ func TestBotListenerDeniedSenderLogsWithoutOnPost(t *testing.T) {
 		Logger:         logger,
 		Identity:       BotIdentity{UserID: "bot-1", Username: "relaybot"},
 		AllowedSenders: testAllowedUserIDs("allowed-user-1"),
-		OnPost: func(context.Context, string, *model.Post) {
+		OnPost: func(context.Context, string, *model.Post, string) {
 			called <- struct{}{}
 		},
 	}
@@ -456,7 +456,7 @@ func TestBotListenerNilAllowedSendersDeniesOnPost(t *testing.T) {
 	l := &BotListener{
 		BotID:    "bot-1",
 		Identity: BotIdentity{UserID: "bot-1", Username: "relaybot"},
-		OnPost: func(context.Context, string, *model.Post) {
+		OnPost: func(context.Context, string, *model.Post, string) {
 			called <- struct{}{}
 		},
 	}
@@ -471,23 +471,31 @@ func TestBotListenerNilAllowedSendersDeniesOnPost(t *testing.T) {
 
 func TestBotListenerAllowedSenderInvokesOnPost(t *testing.T) {
 	t.Parallel()
-	called := make(chan string, 1)
+	type onPostCall struct {
+		postID     string
+		senderName string
+	}
+	called := make(chan onPostCall, 1)
 	post := makePostedEvent(string(model.ChannelTypeDirect), nil, "allowed-user-1")
+	post.Add("sender_name", "@alice")
 
 	l := &BotListener{
 		BotID:          "bot-1",
 		Identity:       BotIdentity{UserID: "bot-1", Username: "relaybot"},
 		AllowedSenders: testAllowedUserIDs("allowed-user-1"),
-		OnPost: func(_ context.Context, _ string, p *model.Post) {
-			called <- p.Id
+		OnPost: func(_ context.Context, _ string, p *model.Post, senderName string) {
+			called <- onPostCall{postID: p.Id, senderName: senderName}
 		},
 	}
 	l.handleEvent(context.Background(), post)
 
 	select {
-	case id := <-called:
-		if id != "p1" {
-			t.Fatalf("post id = %q", id)
+	case got := <-called:
+		if got.postID != "p1" {
+			t.Fatalf("post id = %q", got.postID)
+		}
+		if got.senderName != "@alice" {
+			t.Fatalf("senderName = %q", got.senderName)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("timeout waiting for OnPost")

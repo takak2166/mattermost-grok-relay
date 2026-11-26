@@ -11,6 +11,7 @@ import (
 
 const testToken = "mm-bot-token-super-secret-value"
 const testWebhook = "https://grok.example.invalid/routines/orimar/inbound?key=abc123"
+const testWebhookKey = "grok-inbound-webhook-key-dummy"
 
 func TestSecretDoesNotLeak(t *testing.T) {
 	t.Parallel()
@@ -76,6 +77,7 @@ func TestBotJSONRedactsSecrets(t *testing.T) {
 		ID:         "bot-a",
 		WebhookURL: newWebhookURL(testWebhook),
 		Token:      newSecret(testToken),
+		WebhookKey: newSecret(testWebhookKey),
 	}
 	data, err := json.Marshal(b)
 	if err != nil {
@@ -84,6 +86,7 @@ func TestBotJSONRedactsSecrets(t *testing.T) {
 	out := string(data)
 	assertNoLeak(t, testToken, out)
 	assertNoLeak(t, testWebhook, out)
+	assertNoLeak(t, testWebhookKey, out)
 }
 
 func assertNoLeak(t *testing.T, secret, output string) {
